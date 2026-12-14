@@ -3,42 +3,86 @@ on:
   schedule:
     - cron: "5 15 * * *"
   workflow_dispatch:
+
 permissions:
   contents: write
+  pull-requests: write
+
 jobs:
   ingest:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Always start from main so data PR is clean
+          ref: main
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
       - name: Install
         run: |
           python -m pip install --upgrade pip
           pip install requests
-      - name: Fetch official candidates + parse
+
+      - name: Fetch candidates + parse (HKJC + alt sources)
         env:
           PYTHONPATH: src
         run: python -m marksix_rd.ingest
+
       - name: Also archive raw HTTP bodies with curl
         run: |
           mkdir -p data/raw
           DAY=$(date -u +%F)
           set +e
+          # Official (may 404)
           curl -fsSL -A "marksix-rd-ci" \
             "https://bet.hkjc.com/contentserver/jcbw/cmc/last30draw.json" \
             -o "data/raw/hkjc_curl_${DAY}.json"
-          echo "curl_exit=$?" >> data/raw/hkjc_curl_${DAY}.meta.txt
-          ls -l data/raw | tee -a data/raw/hkjc_curl_${DAY}.meta.txt
-      - name: Commit snapshots if changed
+          echo "curl_hkjc_exit=$?" >> "data/raw/hkjc_curl_${DAY}.meta.txt"
+          # Alt mirrors
+          curl -fsSL -A "marksix-rd-ci" \
+            "https://369777.cc/api/history-hk.json" \
+            -o "data/raw/alt369777_curl_${DAY}.json"
+          echo "curl_369777_exit=$?" >> "data/raw/hkjc_curl_${DAY}.meta.txt"
+          curl -fsSL -A "marksix-rd-ci" \
+            "https://raw.githubusercontent.com/marksixdata/marksix-draws-dataset/main/data/hkjc.json" \
+            -o "data/raw/marksixdata_curl_${DAY}.json"
+          echo "curl_marksixdata_exit=$?" >> "data/raw/hkjc_curl_${DAY}.meta.txt"
+          ls -l data/raw | tee -a "data/raw/hkjc_curl_${DAY}.meta.txt"
+
+      - name: Commit to data/daily-ingest and open PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -euo pipefail
+          DAY=$(date -u +%F)
+          BRANCH="data/daily-ingest"
+
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+
           git add data/raw data/processed
           if git diff --cached --quiet; then
             echo "No data changes"
+            exit 0
+          fi
+
+          # Detach data branch from current main tip
+          git checkout -B "$BRANCH"
+          git commit -m "chore(data): daily snapshot ${DAY}"
+
+          # Force-with-lease is fine for a disposable data branch
+          git push -u origin "$BRANCH" --force-with-lease
+
+          # Open or refresh PR into main (idempotent)
+          if gh pr list --head "$BRANCH" --base main --state open --json number --jq 'length' | grep -q '^0$'; then
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "chore(data): daily Mark Six snapshot ${DAY}" \
+              --body "Automated ingest from HKJC candidates + 369777.cc + marksixdata.\n\n- Branch: \\`data/daily-ingest\\`\n- Date (UTC): ${DAY}\n\nPlease review & merge to update \\`data/processed/draws.json\\`."
           else
-            git commit -m "chore(data): daily HKJC snapshot $(date -u +%F)"
-            git push
+            echo "Open data PR already exists; branch updated."
           fi
