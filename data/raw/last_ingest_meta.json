@@ -4,39 +4,66 @@
       "url": "https://bet.hkjc.com/contentserver/jcbw/cmc/last30draw.json",
       "status": 404,
       "content_type": "text/html",
-      "bytes": 4300,
-      "snap": "/home/runner/work/marksix-rd/marksix-rd/data/raw/hkjc_2026-10-07.bin"
+      "bytes": 4676,
+      "snap": "/home/runner/work/marksix-rd/marksix-rd/data/raw/hkjc_2026-12-14.bin"
     },
     {
       "url": "https://bet.hkjc.com/contentserver/jcbw/cmc/last30draw.js",
       "status": 404,
       "content_type": "text/html",
-      "bytes": 4300,
-      "snap": "/home/runner/work/marksix-rd/marksix-rd/data/raw/hkjc_2026-10-07.bin"
+      "bytes": 4676,
+      "snap": "/home/runner/work/marksix-rd/marksix-rd/data/raw/hkjc_2026-12-14.bin"
     },
     {
       "url": "https://raw.githubusercontent.com/sleepingarhat/hk-mark-six-2002-now/main/data/mark-six.csv",
       "status": 404,
       "content_type": "text/plain; charset=utf-8",
       "bytes": 14,
-      "snap": "/home/runner/work/marksix-rd/marksix-rd/data/raw/hkjc_history_2002_now_2026-10-07.bin",
+      "snap": "/home/runner/work/marksix-rd/marksix-rd/data/raw/hkjc_history_2002_now_2026-12-14.bin",
       "parsed": 0
+    },
+    {
+      "url": "https://369777.cc/api/history-hk.json",
+      "status": 200,
+      "content_type": "application/json",
+      "bytes": 328000,
+      "snap": "/home/runner/work/marksix-rd/marksix-rd/data/raw/alt369777_history_hk_2026-12-14.bin",
+      "parsed": 815,
+      "label": "alt369777_history_hk"
+    },
+    {
+      "url": "https://369777.cc/api/latest.json",
+      "status": 200,
+      "content_type": "application/json",
+      "bytes": 1262,
+      "snap": "/home/runner/work/marksix-rd/marksix-rd/data/raw/alt369777_latest_2026-12-14.bin",
+      "parsed": 1,
+      "label": "alt369777_latest"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/marksixdata/marksix-draws-dataset/main/data/hkjc.json",
+      "status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 445313,
+      "snap": "/home/runner/work/marksix-rd/marksix-rd/data/raw/marksixdata_hkjc_2026-12-14.bin",
+      "parsed": 815,
+      "label": "marksixdata_hkjc"
     }
   ],
-  "parsed": 3382,
+  "parsed": 5013,
   "ok": true,
   "cached_history_csv": 3382,
-  "total": 3382,
+  "total": 4197,
   "era_counts": {
-    "gen5": 59,
-    "gen4": 2112,
+    "gen5": 144,
+    "gen4": 2842,
     "gen3": 1211,
     "gen2": 0,
     "gen1": 0,
-    "all": 3382
+    "all": 4197
   },
   "range": {
     "first": "2002-07-04",
-    "last": "2026-10-03"
+    "last": "2026-12-12"
   }
 }
