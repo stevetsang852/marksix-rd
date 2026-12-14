@@ -1,9 +1,10 @@
-"""Honest chance numbers and history match for a 6-from-49 ticket."""
+"""Honest chance numbers, history match, and hypergeometric verification for a 6-from-49 ticket."""
 
 from __future__ import annotations
 
+from collections import Counter
 from math import comb
-from typing import Any
+from typing import Any, Iterable
 
 POOL = 49
 PICK = 6
@@ -61,6 +62,75 @@ def match_history(mains: list[int], special: int, draws: list) -> dict[str, Any]
     }
 
 
+def verify_combination(
+    mains: Iterable[int],
+    draws: list,
+    special: int | None = None,
+) -> dict[str, Any]:
+    """Data-hygiene check: empirical hit counts vs hypergeometric expectation.
+
+    Use this to verify CSV/JSON parsing (e.g. special mixed into mains) and to
+    satisfy the curiosity check "has this 6-set appeared before?" — not to rank tickets.
+    """
+    target_set = {int(n) for n in mains}
+    if len(target_set) != 6 or not all(1 <= n <= 49 for n in target_set):
+        raise ValueError("target must be 6 distinct integers in 1..49")
+
+    match_counts: Counter[int] = Counter()
+    exact_matches: list[dict] = []
+    high_matches: list[dict] = []
+    total = 0
+    for d in draws:
+        total += 1
+        hits = len(target_set & set(d.mains))
+        match_counts[hits] += 1
+        if hits == 6:
+            exact_matches.append({"issue": d.issue, "date": d.date, "special": d.special})
+        elif hits >= 4:
+            high_matches.append({"issue": d.issue, "date": d.date, "hits": hits})
+
+    pmf = mains_hit_pmf()
+    distribution = []
+    for k in range(7):
+        count = match_counts[k]
+        expected = total * pmf[k]
+        pct = (count / total * 100.0) if total else 0.0
+        distribution.append(
+            {
+                "hits": k,
+                "count": count,
+                "pct": round(pct, 4),
+                "expected": round(expected, 4),
+                "theory_pct": round(pmf[k] * 100.0, 6),
+            }
+        )
+
+    chi2 = 0.0
+    for k in range(4):
+        exp = total * pmf[k]
+        if exp > 0:
+            chi2 += (match_counts[k] - exp) ** 2 / exp
+    exp_hi = total * sum(pmf[k] for k in range(4, 7))
+    obs_hi = sum(match_counts[k] for k in range(4, 7))
+    if exp_hi > 0:
+        chi2 += (obs_hi - exp_hi) ** 2 / exp_hi
+
+    return {
+        "target": sorted(target_set),
+        "special": special,
+        "total_draws": total,
+        "distribution": distribution,
+        "exact_matches": exact_matches,
+        "appeared_before": bool(exact_matches),
+        "high_matches_4_or_5": high_matches[-10:],
+        "chi2_vs_hypergeo_pooled": round(chi2, 4),
+        "note": (
+            "If k=3 counts are far from ~1.765% of draws, suspect data parsing "
+            "(special mixed into mains, wrong pool size). Do not interpret as edge."
+        ),
+    }
+
+
 def attach_chance(
     ticket: dict[str, Any],
     walk: dict[str, Any] | None = None,
@@ -79,4 +149,5 @@ def attach_chance(
         }
     if draws is not None:
         out["history"] = match_history(ticket["mains"], ticket["special"], draws)
+        out["verify"] = verify_combination(ticket["mains"], draws, special=ticket.get("special"))
     return out

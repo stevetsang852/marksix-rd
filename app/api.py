@@ -14,7 +14,7 @@ from marksix_rd.strategies import STRATEGIES
 
 app = FastAPI(
     title="marksix-rd",
-    version="0.2.0",
+    version="0.2.1",
     description="Mark Six research API. Predictions are lab tickets, not advice.",
 )
 app.add_middleware(
@@ -40,11 +40,11 @@ def list_strategies():
 @app.get("/v1/predictions")
 def predictions(
     era: str = Query("gen5", description="gen5|gen4|gen3|gen2|gen1|all"),
-    seed: int = Query(42, ge=1, le=99999),
-    strategy: str | None = Query(None, description="optional single strategy name"),
+    seed: int | None = Query(None, ge=1, le=99999, description="omit to let server generate"),
+    strategy: str | None = Query(None, description="optional single strategy name, or all"),
 ):
     """All (or one) research tickets for the requested machine era."""
-    if strategy and strategy.lower() not in STRATEGIES:
+    if strategy and strategy.lower() not in STRATEGIES and strategy.lower() not in {"all", "*"}:
         raise HTTPException(status_code=400, detail=f"unknown strategy: {strategy}")
     return prediction_payload(era=era, seed=seed, strategy=strategy)
 
@@ -53,11 +53,37 @@ def predictions(
 def prediction_one(
     strategy: str,
     era: str = Query("gen5"),
-    seed: int = Query(42, ge=1, le=99999),
+    seed: int | None = Query(None, ge=1, le=99999),
 ):
     if strategy.lower() not in STRATEGIES:
         raise HTTPException(status_code=400, detail=f"unknown strategy: {strategy}")
     return prediction_payload(era=era, seed=seed, strategy=strategy)
+
+
+@app.get("/v1/verify")
+def verify_ticket(
+    n1: int = Query(..., ge=1, le=49),
+    n2: int = Query(..., ge=1, le=49),
+    n3: int = Query(..., ge=1, le=49),
+    n4: int = Query(..., ge=1, le=49),
+    n5: int = Query(..., ge=1, le=49),
+    n6: int = Query(..., ge=1, le=49),
+    special: int | None = Query(None, ge=1, le=49),
+    era: str = Query("all"),
+):
+    """Hypergeometric hygiene check: empirical hit counts vs theory for a 6-set."""
+    from marksix_rd.chance import verify_combination
+
+    draws = load_processed()
+    sliced = draws if era == "all" else filter_era(draws, era)
+    try:
+        return {
+            "ok": True,
+            "era": era,
+            **verify_combination([n1, n2, n3, n4, n5, n6], sliced, special=special),
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 @app.get("/v1/backtest")
@@ -89,7 +115,7 @@ def get_summary():
 
 
 @app.get("/tickets")
-def tickets(seed: int = 42, era: str = "gen5"):
+def tickets(seed: int | None = None, era: str = "gen5"):
     return prediction_payload(era=era, seed=seed)
 
 
